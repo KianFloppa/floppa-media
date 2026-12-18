@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Features – Floppa Media</title>
+<meta name="description" content="Instant pictures with zoom and slideshow, videos with subtitles and graphics card decoding, music with cover art. No AI, no account, no bloat.">
+<link rel="canonical" href="https://floppamedia.pages.dev/features/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Floppa Media">
+<meta property="og:title" content="Features – Floppa Media">
+<meta property="og:description" content="Instant pictures with zoom and slideshow, videos with subtitles and graphics card decoding, music with cover art. No AI, no account, no bloat.">
+<meta property="og:url" content="https://floppamedia.pages.dev/features/">
+<meta property="og:image" content="https://floppamedia.pages.dev/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Floppa Media: fast pictures, videos and music without AI or bloat">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#1a1d21">
+<link rel="icon" type="image/png" href="/favicon.png">
+<link rel="preload" href="/fonts/chakra-petch-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/atkinson-hyperlegible-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/site.css?v=2ecf1ecf7c">
+<link rel="stylesheet" href="/assets/kf-footer.css?v=08cb78d0fd">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Floppa Media", "item": "https://floppamedia.pages.dev/"}, {"@type": "ListItem", "position": 2, "name": "Features", "item": "https://floppamedia.pages.dev/features/"}]}</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+<a class="brand" href="/"><img src="/icon.png" alt="" width="32" height="32">FLOPPA <span>MEDIA</span></a>
+<nav aria-label="Main"><a href="/features/" aria-current="page">Features</a><a href="/replace-windows-photos/">Replace Windows Photos</a><a href="/patch-notes/">Patch notes</a></nav>
+<a class="top-dl" href="/download/">Download</a>
+</div></header>
+<main id="main">
+<div class="wrap narrow prose">
+<h1>Features</h1>
+<p class="lede">Everything you need to look at pictures, watch videos and listen to music, and nothing that gets in the way.</p>
+<h2 id="pictures">Pictures</h2>
+<ul class="ticks">
+<li><b>Instant</b><span>Pictures are decoded in Rust on background threads, and the next and previous ones in the folder are prepared ahead, so flipping through a folder doesn't wait.</span></li>
+<li><b>Formats</b><span>JPEG, PNG, GIF, WebP, BMP, ICO, TIFF, TGA, QOI, PNM and DDS built in, animated GIF, WebP and APNG included. AVIF, HEIC and JPEG XL through the video engine. Photos from phones and cameras are turned the right way up.</span></li>
+<li><b>Zoom and move</b><span>Mouse wheel zooms where your pointer is, drag to move, double-click for 100% and back, 0 to fit. Sharp pixels when you zoom far into pixel art.</span></li>
+<li><b>Turn and mirror</b><span>R, Shift+R and H, just for viewing: your file isn't changed.</span></li>
+<li><b>Slideshow</b><span>F5, with your own interval.</span></li>
+<li><b>Handy</b><span>Copy the picture (Ctrl+C), set it as desktop background, show it in its folder, move it to the Recycle Bin with Del.</span></li>
+<li><b>Huge pictures</b><span>Bigger than your graphics card can show? They're shrunk just enough to fit, instead of failing.</span></li>
+</ul>
+<h2 id="video">Videos</h2>
+<ul class="ticks">
+<li><b>The mpv engine</b><span>Videos play with libmpv, the library of the mpv player: MP4, MKV, WebM, AVI, MOV, WMV, FLV, MPEG, TS and more, in H.264, H.265, VP9, AV1 and most other formats, no codec packs needed.</span></li>
+<li><b>Graphics card decoding</b><span>When your graphics card can decode a video, it does: smoother playback, less power. Frames go straight from the engine into the window through OpenGL, without a detour through the processor.</span></li>
+<li><b>Subtitles</b><span>Built-in and matching .srt or .ass files next to the video load by themselves; pick tracks or load a file from the menu. Subtitles move up when the controls show.</span></li>
+<li><b>Continue where you stopped</b><span>Long videos remember their position.</span></li>
+<li><b>Controls</b><span>Space to pause, Left and Right for 5 seconds, J and L for 10, comma and period for single frames, [ and ] for speed, S for a screenshot, wheel for volume, double-click for full screen. The controls hide while you watch.</span></li>
+</ul>
+<h2 id="music">Music</h2>
+<ul class="ticks">
+<li><b>Formats</b><span>MP3, FLAC, WAV, OGG, Opus, M4A and AAC, WMA, ALAC, AIFF, APE, WavPack and more.</span></li>
+<li><b>Title, artist, cover</b><span>Shown from the file's tags, with the embedded cover art when there is one.</span></li>
+<li><b>Plays on</b><span>When a song ends, the next one in the folder starts. Repeat with one click.</span></li>
+</ul>
+<h2 id="noai">No AI, no account, no bloat</h2>
+<p>No generative tools, no sign-in, no cloud library, no ads, no tracking. The only time it goes online is a small daily update check, which you can switch off, and on Windows the one-time download of the video engine.</p>
+<h2 id="keys">Keyboard</h2>
+<ul class="ticks">
+<li><b>Left / Right</b><span>Previous / next picture; in videos 5 seconds back or forward.</span></li>
+<li><b>Page Up / Page Down</b><span>Previous / next file, pictures or videos.</span></li>
+<li><b>F or F11, Esc</b><span>Full screen and back.</span></li>
+<li><b>I</b><span>Info: size, dimensions, codecs, whether the graphics card decodes.</span></li>
+<li><b>Del</b><span>Move to the Recycle Bin (it asks first, unless you switch that off).</span></li>
+</ul>
+<h2>Good to know</h2>
+<ul class="ticks">
+<li><b>Light and dark</b><span>Dark by default, or follow your system.</span></li>
+<li><b>One window</b><span>Opening another file while the app runs shows it in the open window.</span></li>
+<li><b>Settings</b><span>Saved in <code>%APPDATA%\FloppaMedia</code> on Windows and <code>~/.config/floppa-media</code> on Linux.</span></li>
+<li><b>Not in yet</b><span>Editing, a photo library, playlists you build yourself, and printing.</span></li>
+</ul>
+</div>
+</main>
+<footer class="foot"><div class="wrap">
+<div id="kf-footer" data-by="Made by" data-links="Legal imprint|https://mein.online-impressum.de/kianfloppa/;Privacy|/privacy/;Terms|/legal/;Source code|https://github.com/KianFloppa/floppa-media" data-note="Only official download: floppamedia.pages.dev. Not affiliated with Microsoft. Windows is a trademark of Microsoft Corporation."></div>
+</div></footer>
+<script src="/assets/kf-footer.js?v=a810d26e81" defer></script>
+</body>
+</html>

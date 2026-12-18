@@ -1,0 +1,34 @@
+{
+ "/": {
+  "date": "2026-12-18",
+  "hash": "c3d197eaad91c7804c3c16251f8d59f59fc341f72da9765095cd4e0877f958c4"
+ },
+ "/contact/": {
+  "date": "2026-12-18",
+  "hash": "a9f1a5ba8da99f760788def5e3a3938fb0992278e709e4df0f5cb740bd262296"
+ },
+ "/download/": {
+  "date": "2026-12-18",
+  "hash": "00428b574a45f74ee0cff3b313d7dd8f16c9fc2a9760abe42ab520bc83ad2b0a"
+ },
+ "/features/": {
+  "date": "2026-12-18",
+  "hash": "bcd7ebf62ff691d27bdf15d21be533a836de3917fc7bc21bba01dc0150696504"
+ },
+ "/legal/": {
+  "date": "2026-12-18",
+  "hash": "6a2cf07deb24a7a216369d30ef3a30be08184fcb2e05c52265ec6ee8ccbd19ee"
+ },
+ "/patch-notes/": {
+  "date": "2026-12-18",
+  "hash": "2a03cbad36dae46e62c08cf9c18617c94be453fd89b3b1242eb787f716823fe4"
+ },
+ "/privacy/": {
+  "date": "2026-12-18",
+  "hash": "fcd822cfe36c7c0fbbc487187056d664483cb4bde43cf6b2ea78ed1b90ca1a0f"
+ },
+ "/replace-windows-photos/": {
+  "date": "2026-12-18",
+  "hash": "09973bb202a1bf21cc0857a2b7b569bc2bb83556c034414b2d452b9cbac9dc57"
+ }
+}

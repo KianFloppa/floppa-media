@@ -1,0 +1,12 @@
+# Floppa Media
+
+> Free, fast picture viewer, video player and music player for Windows and Linux, written in Rust. Plays almost everything. No AI, no account, no bloat.
+
+Version 1.0.0, updated 18 December 2026. Free and open source (MIT). Windows 10 and 11, and Linux.
+
+- [Download](https://floppamedia.pages.dev/download/)
+- [Features](https://floppamedia.pages.dev/features/)
+- [Replace Windows Photos](https://floppamedia.pages.dev/replace-windows-photos/)
+- [Patch notes](https://floppamedia.pages.dev/patch-notes/)
+- [Privacy policy](https://floppamedia.pages.dev/privacy/)
+- [Source code](https://github.com/KianFloppa/floppa-media)

@@ -130,6 +130,7 @@ pub struct App {
     seek_drag: Option<f64>,
     want_engine_download: bool,
     engine_size: u64,
+    pending_load: Option<PathBuf>,
 }
 
 impl App {
@@ -176,6 +177,7 @@ impl App {
             seek_drag: None,
             want_engine_download: false,
             engine_size: 0,
+            pending_load: None,
         };
         if app.owns_ipc {
             let ctx = cc.egui_ctx.clone();
@@ -298,7 +300,13 @@ impl App {
                 m.set_str("loop-file", if kind == Kind::EngineImage { "inf" } else { "no" });
                 m.set_flag("pause", false);
                 m.set_f64("speed", 1.0);
-                m.load(&path);
+                // mpv needs its OpenGL renderer before a video starts: the first paint creates it, then the file loads
+                if self.gl.lock().unwrap().renderer.is_some() {
+                    m.load(&path);
+                } else {
+                    self.pending_load = Some(path.clone());
+                    ctx.request_repaint();
+                }
             }
         }
     }
@@ -558,6 +566,13 @@ impl App {
     fn poll_player(&mut self, ctx: &egui::Context) {
         let EngineState::Ready(m) = &self.engine else { return };
         let m = m.clone();
+        if self.pending_load.is_some() && self.gl.lock().unwrap().renderer.is_some() {
+            if let Some(p) = self.pending_load.take() {
+                if matches!(&self.view, View::Media(mv) if mv.path == p) {
+                    m.load(&p);
+                }
+            }
+        }
         let mut reached_end = false;
         for ev in m.events() {
             match ev {
@@ -1234,9 +1249,10 @@ impl App {
             if let Some(e) = self.gl.lock().unwrap().error.clone() {
                 painter.text(rect.center(), Align2::CENTER_CENTER, e, FontId::proportional(14.0), Color32::LIGHT_RED);
             }
-        } else if kind == Kind::Audio {
-            self.music_card(ui, rect);
         } else {
+            if kind == Kind::Audio {
+                self.music_card(ui, rect);
+            }
             // make sure the renderer exists so mpv can produce the first frame
             let gl = self.gl.clone();
             let cb = eframe::egui_glow::CallbackFn::new(move |info, painter| {
@@ -1280,7 +1296,7 @@ impl App {
         if let Some(m) = self.mpv() {
             let want = if show && self.play.has_video { 70.0 } else { 22.0 };
             if (self.play.sub_margin - want).abs() > 0.5 {
-                m.set_f64("sub-margin-y", want);
+                m.set_str("sub-margin-y", &format!("{}", want as i64));
                 self.play.sub_margin = want;
             }
         }
