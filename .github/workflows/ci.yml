@@ -1,0 +1,116 @@
+# Floppa Media CI
+# - every push: test and build on Windows and Linux
+# - "engine" (run by hand): fetches the Windows video/music engine (libmpv-2.dll) from the
+#   shinchiro/mpv-winbuild-cmake builds, gzips it, publishes it as a GitHub release and records
+#   its address and SHA-256 in site/engine.json (the app downloads it from there, checked)
+# - a tag like v1.0.0: GitHub release with the Linux binary and a Windows zip that already has the engine
+name: CI
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      engine:
+        description: "Publish a new Windows engine (libmpv) release"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    if: github.event_name != 'workflow_dispatch' || !inputs.engine
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            file: target/release/FloppaMedia.exe
+            name: FloppaMedia.exe
+          - os: ubuntu-22.04
+            file: target/release/FloppaMedia
+            name: floppa-media-linux-x86_64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Test
+        run: cargo test
+      - name: Build
+        run: cargo build --release
+      - name: Rename
+        shell: bash
+        run: mkdir -p out && cp "${{ matrix.file }}" "out/${{ matrix.name }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: out/${{ matrix.name }}
+
+  engine:
+    if: github.event_name == 'workflow_dispatch' && inputs.engine
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download libmpv from shinchiro/mpv-winbuild-cmake
+        run: |
+          TAG=$(gh release view -R shinchiro/mpv-winbuild-cmake --json tagName -q .tagName)
+          gh release download "$TAG" -R shinchiro/mpv-winbuild-cmake --pattern 'mpv-dev-x86_64-2*.7z' --dir dl
+          ls -la dl
+          7z x -odl/x dl/*.7z libmpv-2.dll
+          gzip -9 -c dl/x/libmpv-2.dll > libmpv-2.dll.gz
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+          echo "SRC=$(basename dl/*.7z)" >> "$GITHUB_ENV"
+      - name: Publish engine release
+        run: |
+          REL="engine-$TAG"
+          cat > THIRD-PARTY.txt <<TXT
+          libmpv-2.dll is mpv's library, built by shinchiro/mpv-winbuild-cmake ($SRC, release $TAG).
+          mpv is free software under the GNU GPL version 2 or later, and contains FFmpeg and other libraries
+          under the GPL / LGPL. Source code: https://github.com/mpv-player/mpv and the build recipe with all
+          component sources: https://github.com/shinchiro/mpv-winbuild-cmake/releases/tag/$TAG
+          TXT
+          gh release delete "$REL" -y || true
+          gh release create "$REL" libmpv-2.dll.gz THIRD-PARTY.txt --title "Windows engine $TAG (libmpv)" --notes "The video and music engine Floppa Media downloads on Windows: mpv's libmpv-2.dll from shinchiro/mpv-winbuild-cmake release $TAG, gzip-compressed. Floppa Media checks its SHA-256 before using it."
+          SHA=$(sha256sum libmpv-2.dll.gz | cut -d' ' -f1)
+          SIZE=$(stat -c %s libmpv-2.dll.gz)
+          URL="https://github.com/${{ github.repository }}/releases/download/$REL/libmpv-2.dll.gz"
+          printf '{\n  "version": "%s",\n  "url": "%s",\n  "sha256": "%s",\n  "size": %s,\n  "source": "%s"\n}\n' "$TAG" "$URL" "$SHA" "$SIZE" "$SRC" > site/engine.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add site/engine.json
+          git commit -m "Windows engine $TAG published" && git push
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Windows zip with the engine
+        run: |
+          URL=$(python3 -c "import json;print(json.load(open('site/engine.json'))['url'])")
+          SHA=$(python3 -c "import json;print(json.load(open('site/engine.json'))['sha256'])")
+          curl -fsSL "$URL" -o libmpv-2.dll.gz
+          echo "$SHA  libmpv-2.dll.gz" | sha256sum -c
+          mkdir zip && gunzip -c libmpv-2.dll.gz > zip/libmpv-2.dll && cp dist/FloppaMedia.exe zip/
+          cp LICENSE zip/LICENSE.txt
+          printf 'libmpv-2.dll: mpv (GPL-2.0-or-later, with FFmpeg and other GPL/LGPL libraries), built by shinchiro/mpv-winbuild-cmake.\nSource: https://github.com/mpv-player/mpv and https://github.com/shinchiro/mpv-winbuild-cmake\n' > zip/THIRD-PARTY.txt
+          (cd zip && zip -9 -r ../dist/FloppaMedia-windows-x64.zip .)
+          cd dist && sha256sum * > SHA256SUMS.txt
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          body: |
+            Download on the website: https://floppamedia.pages.dev/download/
+            FloppaMedia-windows-x64.zip already contains the video and music engine (libmpv); FloppaMedia.exe alone downloads it once on first start.
+            Patch notes: https://floppamedia.pages.dev/patch-notes/
