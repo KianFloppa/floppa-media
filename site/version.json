@@ -1,14 +1,14 @@
 {
-  "version": "1.0.0",
-  "notes": "First release: pictures that open instantly (with zoom, rotate, slideshow and animated GIFs), videos with subtitles and graphics card decoding, and music with cover art, all in one app for Windows and Linux. One click to install it, set it as default and remove Windows' own Photos and Media Player apps. No AI, no account.",
+  "version": "1.0.1",
+  "notes": "Gallery: see a whole folder as a grid of thumbnails (press G or open a folder), with All, Pictures, Videos and Music filters, sort by name or newest, and bigger or smaller tiles. Songs only show the cover art inside the song file, not a random picture from the folder. Song covers now sit above the controls instead of under them. Fixed: cover art or video could stay black after switching songs or resizing.",
   "date": "2026-12-18",
   "windows": {
     "file": "FloppaMedia.exe",
-    "sha256": "57a5b02dce519d9159a1f39656e69613725a4199c556f508a6c9cdcf11b5e691"
+    "sha256": "4e7e6c4be4d3f298a554f3e616e4a0e664a7d8c8c2e6e273e82f763b7a888e74"
   },
   "linux": {
     "file": "floppa-media-linux-x86_64",
-    "sha256": "804419e3acc912b6ab81cd1130c6616102fcc50d65c290d9c3e586c938683828"
+    "sha256": "2340d56deaa7d5ac8de7df9caeeba0309042054c425fe8340a996afbac1d64b8"
   },
   "engine": {
     "version": "20261210",

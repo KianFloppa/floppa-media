@@ -131,6 +131,33 @@ pub struct App {
     want_engine_download: bool,
     engine_size: u64,
     pending_load: Option<PathBuf>,
+    gallery: bool,
+    thumbs: crate::thumbs::Thumbs,
+    filter: Filter,
+    gallery_sel: usize,
+    gallery_scroll: bool,
+    gallery_cols: usize,
+    kick_until: Option<Instant>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Filter {
+    All,
+    Pictures,
+    Videos,
+    Music,
+}
+
+impl Filter {
+    fn keep(self, p: &Path) -> bool {
+        match (self, media::kind_of(p)) {
+            (Filter::All, Some(_)) => true,
+            (Filter::Pictures, Some(k)) => k.is_picture(),
+            (Filter::Videos, Some(k)) => k == Kind::Video,
+            (Filter::Music, Some(k)) => k == Kind::Audio,
+            _ => false,
+        }
+    }
 }
 
 impl App {
@@ -178,6 +205,13 @@ impl App {
             want_engine_download: false,
             engine_size: 0,
             pending_load: None,
+            gallery: false,
+            thumbs: crate::thumbs::Thumbs::new(&cc.egui_ctx),
+            filter: Filter::All,
+            gallery_sel: 0,
+            gallery_scroll: false,
+            gallery_cols: 1,
+            kick_until: None,
         };
         if app.owns_ipc {
             let ctx = cc.egui_ctx.clone();
@@ -247,6 +281,7 @@ impl App {
                 m.set_flag("mute", self.settings.muted);
                 self.gl.lock().unwrap().mpv = Some(m.clone());
                 self.engine = EngineState::Ready(m);
+                self.thumbs.set_engine(Some(lib.to_path_buf()));
             }
             Err(e) => self.engine = EngineState::Failed(format!("The video engine couldn't start: {e}")),
         }
@@ -254,18 +289,74 @@ impl App {
 
     // ---------------------------------------------------------------- opening files
 
+    /// The folder's media files with the gallery's filter and sort order (`keep` always stays in).
+    fn build_list(&self, anchor: &Path) -> Vec<PathBuf> {
+        let mut v: Vec<PathBuf> = media::folder_list(anchor).into_iter().filter(|p| p == anchor || self.filter.keep(p)).collect();
+        if self.settings.sort_newest {
+            let mut with_t: Vec<(std::time::SystemTime, PathBuf)> =
+                v.into_iter().map(|p| (std::fs::metadata(&p).and_then(|m| m.modified()).unwrap_or(std::time::UNIX_EPOCH), p)).collect();
+            with_t.sort_by(|a, b| b.0.cmp(&a.0));
+            v = with_t.into_iter().map(|x| x.1).collect();
+        }
+        v
+    }
+
     fn open(&mut self, path: PathBuf, ctx: &egui::Context) {
         let path = std::fs::canonicalize(&path).map(strip_unc).unwrap_or(path);
         if path.is_dir() {
-            if let Some(first) = media::folder_list(&path.join("x")).into_iter().find(|p| p != &path.join("x")) {
-                return self.open(first, ctx);
-            }
+            self.open_folder(path, ctx);
             return;
         }
-        self.list = media::folder_list(&path);
+        self.list = self.build_list(&path);
         self.index = self.list.iter().position(|p| p == &path).unwrap_or(0);
         self.settings.push_recent(&path);
+        self.gallery = false;
         self.show_current(ctx);
+    }
+
+    /// A folder opens in the gallery.
+    fn open_folder(&mut self, dir: PathBuf, ctx: &egui::Context) {
+        let list: Vec<PathBuf> = media::dir_list(&dir).into_iter().filter(|p| self.filter.keep(p)).collect();
+        if list.is_empty() {
+            self.toast("No pictures, videos or music in that folder".into());
+            return;
+        }
+        self.leave_media();
+        self.list = list;
+        self.index = 0;
+        if self.settings.sort_newest {
+            let first = self.list[0].clone();
+            self.list = self.build_list(&first);
+        }
+        self.view = View::Empty;
+        self.gallery = true;
+        self.gallery_sel = 0;
+        self.gallery_scroll = true;
+        self.page = Page::Viewer;
+        let _ = ctx;
+    }
+
+    fn enter_gallery(&mut self) {
+        if self.list.is_empty() {
+            return;
+        }
+        if let Some(m) = self.mpv() {
+            m.set_flag("pause", true);
+        }
+        self.slideshow = None;
+        self.gallery = true;
+        self.gallery_sel = self.index;
+        self.gallery_scroll = true;
+        self.page = Page::Viewer;
+    }
+
+    fn leave_gallery_to(&mut self, i: usize, ctx: &egui::Context) {
+        self.gallery = false;
+        let same = self.current_path().as_ref() == self.list.get(i);
+        self.index = i;
+        if !same {
+            self.show_current(ctx);
+        }
     }
 
     fn show_current(&mut self, ctx: &egui::Context) {
@@ -347,7 +438,7 @@ impl App {
         }
         // the folder may have changed: refresh it so new files show up and deleted ones don't
         if let Some(cur) = self.list.get(self.index).cloned() {
-            let fresh = media::folder_list(&cur);
+            let fresh = self.build_list(&cur);
             if let Some(i) = fresh.iter().position(|p| p == &cur) {
                 self.list = fresh;
                 self.index = i;
@@ -376,6 +467,16 @@ impl App {
             View::Pic(p) => Some(p.path.clone()),
             View::Media(m) => Some(m.path.clone()),
             View::Empty => None,
+        }
+    }
+
+    fn open_folder_dialog(&mut self, ctx: &egui::Context) {
+        let mut d = rfd::FileDialog::new().set_title("Open a folder");
+        if let Some(dir) = self.current_path().and_then(|p| p.parent().map(|d| d.to_path_buf())) {
+            d = d.set_directory(dir);
+        }
+        if let Some(dir) = d.pick_folder() {
+            self.open_folder(dir, ctx);
         }
     }
 
@@ -580,6 +681,7 @@ impl App {
                     if let View::Media(mv) = &mut self.view {
                         mv.loaded = true;
                         mv.error = None;
+                        self.kick_until = Some(Instant::now() + Duration::from_millis(1500));
                     }
                 }
                 MpvEvent::EndFile { error: Some(e), .. } => {
@@ -602,7 +704,20 @@ impl App {
             p.eof = eof;
             p.vw = m.get_i64("dwidth").unwrap_or(0);
             p.vh = m.get_i64("dheight").unwrap_or(0);
+            let had = p.has_video;
             p.has_video = p.vw > 0 && p.vh > 0;
+            // a new picture (video or cover art) just showed up: keep drawing for a moment so
+            // the first frame always reaches the screen
+            if p.has_video != had {
+                self.kick_until = Some(Instant::now() + Duration::from_millis(1500));
+            }
+            if let Some(t) = self.kick_until {
+                if Instant::now() < t {
+                    ctx.request_repaint();
+                } else {
+                    self.kick_until = None;
+                }
+            }
             p.speed = m.get_f64("speed").unwrap_or(1.0);
             p.looping = m.get_str("loop-file").map(|s| s != "no").unwrap_or(false);
             if mv.loaded && p.title.is_empty() {
@@ -689,10 +804,16 @@ impl App {
                 _ => None,
             })
             .collect();
+        if self.gallery {
+            self.gallery_keys(&pressed, mods, ctx);
+            return;
+        }
         let is_media = matches!(&self.view, View::Media(mv) if mv.kind != Kind::EngineImage);
         for k in pressed {
             match k {
+                Key::O if mods.command && mods.shift => self.open_folder_dialog(ctx),
                 Key::O if mods.command => self.open_dialog(ctx),
+                Key::G if !mods.command => self.enter_gallery(),
                 Key::F11 | Key::F if !mods.command => {
                     let f = !self.fullscreen;
                     self.set_fullscreen(f, ctx)
@@ -902,7 +1023,7 @@ impl App {
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 2.0;
             let sz = 32.0;
-            if icons::button(ui, Icon::Open, sz, "Open (Ctrl+O)", true).clicked() {
+            if icons::button(ui, Icon::Open, sz, "Open a file (Ctrl+O), a folder (Ctrl+Shift+O)", true).clicked() {
                 self.open_dialog(ctx);
             }
             let has = !self.list.is_empty();
@@ -912,8 +1033,21 @@ impl App {
             if icons::button(ui, Icon::Next, sz, "Next (Right / Page Down)", has).clicked() {
                 self.step(1, ctx);
             }
+            if icons::button(ui, Icon::Grid, sz, "Gallery: the whole folder (G)", has).clicked() {
+                if self.gallery {
+                    let i = self.gallery_sel;
+                    self.leave_gallery_to(i, ctx);
+                } else {
+                    self.enter_gallery();
+                }
+            }
             ui.add_space(8.0);
-            if let Some(p) = self.current_path() {
+            if self.gallery {
+                let folder = self.list.first().and_then(|p| p.parent()).map(|d| d.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| d.display().to_string())).unwrap_or_default();
+                ui.label(RichText::new(folder).strong());
+                ui.add_space(4.0);
+                ui.label(RichText::new(format!("{} files", self.list.len())).weak());
+            } else if let Some(p) = self.current_path() {
                 let name = p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
                 ui.label(RichText::new(name).strong()).on_hover_text(p.display().to_string());
                 if self.list.len() > 1 {
@@ -934,7 +1068,7 @@ impl App {
                     let f = !self.fullscreen;
                     self.set_fullscreen(f, ctx);
                 }
-                let has_file = self.current_path().is_some();
+                let has_file = self.current_path().is_some() && !self.gallery;
                 let more = icons::button(ui, Icon::More, sz, "More", has_file);
                 egui::Popup::menu(&more).show(|ui| {
                     ui.set_min_width(200.0);
@@ -978,7 +1112,7 @@ impl App {
                 if icons::button(ui, Icon::Info, sz, "Info (I)", has_file).clicked() {
                     self.settings.show_info = !self.settings.show_info;
                 }
-                if let View::Pic(_) = self.view {
+                if matches!(self.view, View::Pic(_)) && !self.gallery {
                     let label = if self.slideshow.is_some() { "Stop slideshow (Esc)" } else { "Slideshow (F5)" };
                     if icons::button(ui, Icon::Slideshow, sz, label, self.list.len() > 1).clicked() {
                         self.toggle_slideshow();
@@ -1238,22 +1372,33 @@ impl App {
             return;
         }
 
-        // video frame (drawn by mpv through OpenGL)
+        // video frame (drawn by mpv through OpenGL). Songs with cover art: the cover sits above the
+        // title and the controls, so nothing covers it.
+        let audio_cover = kind == Kind::Audio && self.play.has_video;
+        let video_rect = if audio_cover { Rect::from_min_max(rect.min + vec2(0.0, 20.0), pos2(rect.max.x, rect.max.y - 190.0)) } else { rect };
         if self.play.has_video || kind != Kind::Audio {
             let gl = self.gl.clone();
             let cb = eframe::egui_glow::CallbackFn::new(move |info, painter| {
                 let mut st = gl.lock().unwrap();
                 unsafe { draw_video(&mut st, &info, painter) };
             });
-            painter.add(egui::PaintCallback { rect, callback: Arc::new(cb) });
+            painter.add(egui::PaintCallback { rect: video_rect, callback: Arc::new(cb) });
             if let Some(e) = self.gl.lock().unwrap().error.clone() {
                 painter.text(rect.center(), Align2::CENTER_CENTER, e, FontId::proportional(14.0), Color32::LIGHT_RED);
+            }
+            if audio_cover {
+                let p = &self.play;
+                let fallback = self.current_path().and_then(|x| x.file_stem().map(|s| s.to_string_lossy().into_owned())).unwrap_or_default();
+                let title = if p.title.is_empty() { fallback } else { p.title.clone() };
+                let sub = [p.artist.clone(), p.album.clone()].iter().filter(|s| !s.is_empty()).cloned().collect::<Vec<_>>().join("  -  ");
+                painter.text(pos2(rect.center().x, video_rect.bottom() + 18.0), Align2::CENTER_TOP, title, FontId::proportional(20.0), Color32::WHITE);
+                painter.text(pos2(rect.center().x, video_rect.bottom() + 48.0), Align2::CENTER_TOP, sub, FontId::proportional(14.0), Color32::from_gray(170));
             }
         } else {
             if kind == Kind::Audio {
                 self.music_card(ui, rect);
             }
-            // make sure the renderer exists so mpv can produce the first frame
+            // make sure the renderer exists so mpv can start (and show cover art if the song has one)
             let gl = self.gl.clone();
             let cb = eframe::egui_glow::CallbackFn::new(move |info, painter| {
                 let mut st = gl.lock().unwrap();
@@ -1292,9 +1437,9 @@ impl App {
 
         // controls: always visible for music and when paused; for playing video, hidden after 2.5 s without mouse movement
         let idle = self.last_mouse_move.elapsed() > Duration::from_millis(2500);
-        let show = !self.play.has_video || self.play.paused || !idle || self.seek_drag.is_some();
+        let show = !self.play.has_video || kind == Kind::Audio || self.play.paused || !idle || self.seek_drag.is_some();
         if let Some(m) = self.mpv() {
-            let want = if show && self.play.has_video { 70.0 } else { 22.0 };
+            let want = if show && self.play.has_video && kind != Kind::Audio { 70.0 } else { 22.0 };
             if (self.play.sub_margin - want).abs() > 0.5 {
                 m.set_str("sub-margin-y", &format!("{}", want as i64));
                 self.play.sub_margin = want;
@@ -1310,7 +1455,7 @@ impl App {
             ctx.request_repaint_after(Duration::from_millis(2600) - self.last_mouse_move.elapsed().min(Duration::from_millis(2500)));
         }
         let bar = Rect::from_min_max(pos2(rect.left(), rect.bottom() - 96.0), rect.max);
-        if self.play.has_video {
+        if self.play.has_video && kind != Kind::Audio {
             // soft shade behind the controls
             let mut mesh = egui::Mesh::default();
             let top = Color32::TRANSPARENT;
@@ -1578,9 +1723,16 @@ impl App {
             ui.label(RichText::new("Floppa Media").size(26.0).strong());
             ui.label(RichText::new("Pictures, videos and music. Drop a file here or open one.").weak());
             ui.add_space(14.0);
-            if ui.add(Button::new(RichText::new("Open a file").color(Color32::WHITE).size(16.0)).fill(ACCENT).min_size(vec2(160.0, 38.0))).clicked() {
-                self.open_dialog(ctx);
-            }
+            ui.horizontal(|ui| {
+                let w = 160.0 * 2.0 + ui.spacing().item_spacing.x;
+                ui.add_space(((ui.available_width() - w) / 2.0).max(0.0));
+                if ui.add(Button::new(RichText::new("Open a file").color(Color32::WHITE).size(16.0)).fill(ACCENT).min_size(vec2(160.0, 38.0))).clicked() {
+                    self.open_dialog(ctx);
+                }
+                if ui.add(Button::new(RichText::new("Open a folder").size(16.0)).min_size(vec2(160.0, 38.0))).on_hover_text("See all pictures, videos and songs in a folder as a grid").clicked() {
+                    self.open_folder_dialog(ctx);
+                }
+            });
             let recent: Vec<PathBuf> = self.settings.recent.iter().filter(|p| p.exists()).take(6).cloned().collect();
             if !recent.is_empty() {
                 ui.add_space(22.0);
@@ -1934,6 +2086,13 @@ impl eframe::App for App {
                 });
                 return;
             }
+            if self.gallery {
+                egui::Frame::new().fill(ui.visuals().panel_fill).show(ui, |ui| {
+                    ui.set_min_size(ui.available_size());
+                    self.gallery_ui(ui, &ctx);
+                });
+                return;
+            }
             match self.view {
                 View::Empty => {
                     egui::Frame::new().fill(ui.visuals().panel_fill).show(ui, |ui| {
@@ -2054,12 +2213,10 @@ unsafe fn draw_video(st: &mut Gl, info: &egui::PaintCallbackInfo, painter: &efra
     let vp = info.viewport_in_pixels();
     let (w, h) = (vp.width_px.max(1), vp.height_px.max(1));
     if st.size != (w, h) || st.fbo.is_none() {
-        if let Some(f) = st.fbo.take() {
-            gl.delete_framebuffer(f);
-        }
-        if let Some(t) = st.tex.take() {
-            gl.delete_texture(t);
-        }
+        // the new buffer is made before the old one is freed so it never gets the old one's id:
+        // mpv keeps state per buffer id and would draw black into a resized buffer with the same id
+        let old_fbo = st.fbo.take();
+        let old_tex = st.tex.take();
         let tex = gl.create_texture().unwrap();
         gl.bind_texture(glow::TEXTURE_2D, Some(tex));
         gl.tex_image_2d(glow::TEXTURE_2D, 0, glow::RGBA8 as i32, w, h, 0, glow::RGBA, glow::UNSIGNED_BYTE, glow::PixelUnpackData::Slice(None));
@@ -2068,6 +2225,12 @@ unsafe fn draw_video(st: &mut Gl, info: &egui::PaintCallbackInfo, painter: &efra
         let fbo = gl.create_framebuffer().unwrap();
         gl.bind_framebuffer(glow::FRAMEBUFFER, Some(fbo));
         gl.framebuffer_texture_2d(glow::FRAMEBUFFER, glow::COLOR_ATTACHMENT0, glow::TEXTURE_2D, Some(tex), 0);
+        if let Some(f) = old_fbo {
+            gl.delete_framebuffer(f);
+        }
+        if let Some(t) = old_tex {
+            gl.delete_texture(t);
+        }
         st.fbo = Some(fbo);
         st.tex = Some(tex);
         st.size = (w, h);
@@ -2080,6 +2243,12 @@ unsafe fn draw_video(st: &mut Gl, info: &egui::PaintCallbackInfo, painter: &efra
     gl.disable(glow::BLEND);
     gl.disable(glow::FRAMEBUFFER_SRGB);
     r.render(fbo_id, w, h, true);
+    if std::env::var_os("FM_DEBUG").is_some() {
+        let mut px = [0u8; 4];
+        gl.bind_framebuffer(glow::READ_FRAMEBUFFER, st.fbo);
+        gl.read_pixels(w / 2, h / 2, 1, 1, glow::RGBA, glow::UNSIGNED_BYTE, glow::PixelPackData::Slice(Some(&mut px)));
+        eprintln!("draw {w}x{h} fbo={fbo_id} center={px:?} vp=({},{})", vp.left_px, vp.from_bottom_px);
+    }
     // copy into egui's framebuffer at the right place
     gl.bind_framebuffer(glow::READ_FRAMEBUFFER, st.fbo);
     gl.bind_framebuffer(glow::DRAW_FRAMEBUFFER, painter.intermediate_fbo());
@@ -2187,5 +2356,220 @@ fn strip_unc(p: PathBuf) -> PathBuf {
     match s.strip_prefix(r"\\?\") {
         Some(rest) if !rest.starts_with("UNC") => PathBuf::from(rest),
         _ => p,
+    }
+}
+
+// ---------------------------------------------------------------- gallery
+
+impl App {
+    fn gallery_keys(&mut self, keys: &[Key], mods: egui::Modifiers, ctx: &egui::Context) {
+        let n = self.list.len();
+        if n == 0 {
+            return;
+        }
+        let cols = self.gallery_cols.max(1);
+        for k in keys {
+            let s = self.gallery_sel;
+            match k {
+                Key::ArrowRight => self.gallery_sel = (s + 1).min(n - 1),
+                Key::ArrowLeft => self.gallery_sel = s.saturating_sub(1),
+                Key::ArrowDown => self.gallery_sel = (s + cols).min(n - 1),
+                Key::ArrowUp => self.gallery_sel = s.saturating_sub(cols),
+                Key::PageDown => self.gallery_sel = (s + cols * 4).min(n - 1),
+                Key::PageUp => self.gallery_sel = s.saturating_sub(cols * 4),
+                Key::Home => self.gallery_sel = 0,
+                Key::End => self.gallery_sel = n - 1,
+                Key::Enter | Key::Space => {
+                    let i = self.gallery_sel;
+                    self.leave_gallery_to(i, ctx);
+                    return;
+                }
+                Key::G | Key::Escape if !mods.command => {
+                    if !matches!(self.view, View::Empty) {
+                        self.gallery = false;
+                    }
+                    return;
+                }
+                Key::O if mods.command && mods.shift => self.open_folder_dialog(ctx),
+                Key::O if mods.command => self.open_dialog(ctx),
+                Key::F11 | Key::F => {
+                    let f = !self.fullscreen;
+                    self.set_fullscreen(f, ctx);
+                }
+                _ => continue,
+            }
+            self.gallery_scroll = true;
+        }
+    }
+
+    fn set_filter(&mut self, f: Filter) {
+        if self.filter == f {
+            return;
+        }
+        self.filter = f;
+        let anchor = self.list.get(self.gallery_sel).or(self.list.first()).cloned();
+        if let Some(a) = anchor {
+            let dir = a.parent().map(|d| d.to_path_buf()).unwrap_or_default();
+            let mut v: Vec<PathBuf> = media::dir_list(&dir).into_iter().filter(|p| f.keep(p)).collect();
+            if v.is_empty() {
+                v = vec![];
+            }
+            if self.settings.sort_newest && !v.is_empty() {
+                let first = v[0].clone();
+                v = self.build_list(&first).into_iter().filter(|p| f.keep(p)).collect();
+            }
+            self.gallery_sel = v.iter().position(|p| p == &a).unwrap_or(0);
+            self.list = v;
+            self.index = self.gallery_sel;
+            self.gallery_scroll = true;
+        }
+    }
+
+    fn gallery_ui(&mut self, ui: &mut Ui, ctx: &egui::Context) {
+        // filters and sort
+        let dir = self.list.first().and_then(|p| p.parent()).map(|d| d.to_path_buf());
+        let counts = dir.as_ref().map(|d| {
+            let all = media::dir_list(d);
+            let c = |f: Filter| all.iter().filter(|p| f.keep(p)).count();
+            (c(Filter::All), c(Filter::Pictures), c(Filter::Videos), c(Filter::Music))
+        });
+        egui::Frame::new().inner_margin(Margin { left: 14, right: 14, top: 10, bottom: 6 }).show(ui, |ui| {
+            ui.horizontal(|ui| {
+                if let Some((a, p, v, m)) = counts {
+                    for (f, label, n) in [(Filter::All, "All", a), (Filter::Pictures, "Pictures", p), (Filter::Videos, "Videos", v), (Filter::Music, "Music", m)] {
+                        if n == 0 && f != Filter::All {
+                            continue;
+                        }
+                        if ui.selectable_label(self.filter == f, format!("{label}  {n}")).clicked() {
+                            self.set_filter(f);
+                        }
+                    }
+                }
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    let mut size = self.settings.gallery_size;
+                    if ui.add(egui::Slider::new(&mut size, 110.0..=320.0).show_value(false)).on_hover_text("Tile size (Ctrl + mouse wheel)").changed() {
+                        self.settings.gallery_size = size;
+                    }
+                    let label = if self.settings.sort_newest { "Newest first" } else { "By name" };
+                    if ui.button(label).on_hover_text("Change the order").clicked() {
+                        self.settings.sort_newest = !self.settings.sort_newest;
+                        if let Some(a) = self.list.get(self.gallery_sel).cloned() {
+                            self.list = self.build_list(&a);
+                            self.gallery_sel = self.list.iter().position(|p| p == &a).unwrap_or(0);
+                            self.gallery_scroll = true;
+                        }
+                    }
+                });
+            });
+        });
+        // ctrl + wheel: tile size
+        if ui.input(|i| i.modifiers.command) {
+            let w = wheel(ui);
+            if w != 0.0 {
+                self.settings.gallery_size = (self.settings.gallery_size + w * 15.0).clamp(110.0, 320.0);
+            }
+        }
+        // video and song thumbnails need the engine
+        if matches!(self.engine, EngineState::Unknown) && self.list.iter().any(|p| matches!(media::kind_of(p), Some(Kind::Video | Kind::Audio))) {
+            let _ = self.engine(ctx);
+        }
+        let n = self.list.len();
+        if n == 0 {
+            ui.centered_and_justified(|ui| ui.label(RichText::new("Nothing here with this filter.").weak()));
+            return;
+        }
+        let gap = 10.0;
+        let tile = self.settings.gallery_size;
+        let tile_h = tile + 26.0;
+        let avail = ui.available_width() - 28.0;
+        let cols = (((avail + gap) / (tile + gap)).floor() as usize).max(1);
+        self.gallery_cols = cols;
+        let rows = n.div_ceil(cols);
+        let left_pad = 14.0 + ((avail - (cols as f32 * (tile + gap) - gap)) / 2.0).max(0.0);
+        let ctrl = ui.input(|i| i.modifiers.command);
+        let mut area = egui::ScrollArea::vertical().auto_shrink([false, false]).wheel_scroll_multiplier(if ctrl { vec2(0.0, 0.0) } else { vec2(1.0, 1.0) });
+        if self.gallery_scroll {
+            self.gallery_scroll = false;
+            let row = self.gallery_sel / cols;
+            let view_h = ui.available_height();
+            let step = tile_h + gap + ui.spacing().item_spacing.y;
+            let y = (row as f32 * step - view_h / 2.0 + tile_h / 2.0).max(0.0);
+            area = area.vertical_scroll_offset(y);
+        }
+        let mut open: Option<usize> = None;
+        let mut visible: Vec<PathBuf> = Vec::new();
+        let dark = ui.visuals().dark_mode;
+        area.show_rows(ui, tile_h + gap, rows, |ui, range| {
+            for row in range {
+                let (row_rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), tile_h + gap), Sense::hover());
+                for c in 0..cols {
+                    let i = row * cols + c;
+                    if i >= n {
+                        break;
+                    }
+                    let p = self.list[i].clone();
+                    visible.push(p.clone());
+                    let r = Rect::from_min_size(pos2(row_rect.left() + left_pad + c as f32 * (tile + gap), row_rect.top() + gap / 2.0), vec2(tile, tile_h));
+                    let resp = ui.interact(r, ui.scope_id().with(("tile", i)), Sense::click());
+                    let painter = ui.painter();
+                    let img_r = Rect::from_min_size(r.min, vec2(tile, tile));
+                    let base = if dark { Color32::from_rgb(0x22, 0x23, 0x27) } else { Color32::from_rgb(0xE6, 0xE6, 0xE8) };
+                    painter.rect_filled(img_r, 8.0, if resp.hovered() { base.gamma_multiply(1.25) } else { base });
+                    let kind = media::kind_of(&p).unwrap_or(Kind::Image);
+                    let thumb = self.thumbs.get(&p);
+                    match thumb {
+                        Some(crate::thumbs::Thumb::Ready(t)) => {
+                            let ts = t.resolution_vec2();
+                            let s = (tile - 8.0) / ts.x.max(ts.y);
+                            let ir = Rect::from_center_size(img_r.center(), ts * s);
+                            painter.image(t.id(), ir, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::WHITE);
+                        }
+                        _ => {
+                            let icon = match kind {
+                                Kind::Video => Icon::Play,
+                                Kind::Audio => Icon::Music,
+                                _ => Icon::Picture,
+                            };
+                            let col = if dark { Color32::from_gray(90) } else { Color32::from_gray(160) };
+                            icons::draw(painter, Rect::from_center_size(img_r.center(), vec2(tile * 0.32, tile * 0.32)), icon, col);
+                        }
+                    }
+                    // small badge for videos and songs
+                    if kind == Kind::Video || kind == Kind::Audio {
+                        let b = Rect::from_min_size(img_r.left_bottom() + vec2(6.0, -28.0), vec2(22.0, 22.0));
+                        painter.rect_filled(b, 6.0, Color32::from_black_alpha(170));
+                        icons::draw(painter, b.shrink(4.0), if kind == Kind::Video { Icon::Play } else { Icon::Music }, Color32::WHITE);
+                    }
+                    if i == self.gallery_sel {
+                        painter.rect_stroke(img_r.expand(2.0), 9.0, Stroke::new(2.5, ACCENT), egui::StrokeKind::Outside);
+                    }
+                    let name = p.file_name().map(|x| x.to_string_lossy().into_owned()).unwrap_or_default();
+                    let txt_col = ui.visuals().text_color();
+                    let g = painter.layout_no_wrap(name.clone(), FontId::proportional(12.5), txt_col);
+                    let g = if g.size().x > tile {
+                        let mut t: String = name.chars().collect();
+                        loop {
+                            t.pop();
+                            let gg = painter.layout_no_wrap(format!("{t}..."), FontId::proportional(12.5), txt_col);
+                            if gg.size().x <= tile || t.is_empty() {
+                                break gg;
+                            }
+                        }
+                    } else {
+                        g
+                    };
+                    painter.galley(pos2(r.center().x - g.size().x / 2.0, img_r.bottom() + 5.0), g, txt_col);
+                    if resp.clicked() {
+                        self.gallery_sel = i;
+                        open = Some(i);
+                    }
+                    resp.on_hover_text(&name);
+                }
+            }
+        });
+        self.thumbs.frame(ctx, &visible);
+        if let Some(i) = open {
+            self.leave_gallery_to(i, ctx);
+        }
     }
 }

@@ -307,6 +307,12 @@ def features():
 <li><b>Handy</b><span>Copy the picture (Ctrl+C), set it as desktop background, show it in its folder, move it to the Recycle Bin with Del.</span></li>
 <li><b>Huge pictures</b><span>Bigger than your graphics card can show? They're shrunk just enough to fit, instead of failing.</span></li>
 </ul>
+<h2 id="gallery">Gallery</h2>
+<ul class="ticks">
+<li><b>The whole folder at a glance</b><span>Press G or open a folder to see every picture, video and song in it as a grid of thumbnails, with All, Pictures, Videos and Music filters.</span></li>
+<li><b>Fast with thousands of files</b><span>Only the tiles you can see are drawn, thumbnails are made in the background and kept on your PC, so a folder opens quickly the second time.</span></li>
+<li><b>Your way</b><span>Sort by name or newest first, make the tiles bigger or smaller (Ctrl + mouse wheel), move with the arrow keys and open with Enter.</span></li>
+</ul>
 <h2 id="video">Videos</h2>
 <ul class="ticks">
 <li><b>The mpv engine</b><span>Videos play with libmpv, the library of the mpv player: MP4, MKV, WebM, AVI, MOV, WMV, FLV, MPEG, TS and more, in H.264, H.265, VP9, AV1 and most other formats, no codec packs needed.</span></li>
@@ -327,6 +333,7 @@ def features():
 <ul class="ticks">
 <li><b>Left / Right</b><span>Previous / next picture; in videos 5 seconds back or forward.</span></li>
 <li><b>Page Up / Page Down</b><span>Previous / next file, pictures or videos.</span></li>
+<li><b>G</b><span>Gallery of the whole folder, and back. Ctrl+Shift+O opens a folder.</span></li>
 <li><b>F or F11, Esc</b><span>Full screen and back.</span></li>
 <li><b>I</b><span>Info: size, dimensions, codecs, whether the graphics card decodes.</span></li>
 <li><b>Del</b><span>Move to the Recycle Bin (it asks first, unless you switch that off).</span></li>
@@ -340,7 +347,7 @@ def features():
 </ul>
 </div>"""
     page("/features/", "Features – Floppa Media",
-         "Instant pictures with zoom and slideshow, videos with subtitles and graphics card decoding, music with cover art. No AI, no account, no bloat.",
+         "Instant pictures, a gallery of the whole folder, videos with subtitles and graphics card decoding, music with cover art. No AI, no account, no bloat.",
          main, crumb="Features")
 
 

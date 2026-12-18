@@ -16,13 +16,21 @@ A fast picture viewer, video player and music player for **Windows and Linux**, 
 - Zoom at the cursor (wheel / pinch), drag to pan, double-click 100% / fit, rotate and mirror (view only), slideshow, copy picture,
   set as desktop background, move to Recycle Bin, info panel. Pictures above the GPU's texture limit are shrunk just enough.
 
+**Gallery**
+- `G` or "Open a folder" (Ctrl+Shift+O): every picture, video and song of the folder as a virtualized grid (`ScrollArea::show_rows`),
+  filters All / Pictures / Videos / Music, sort by name or newest, tile size slider / Ctrl+wheel, arrows / Home / End / Enter.
+- Thumbnails: pictures decoded on worker threads, videos and songs through a second, headless libmpv (`vo=image`, frame at 25%,
+  embedded cover art for songs). 384 px JPEGs cached in `%LOCALAPPDATA%\FloppaMedia\thumbs` (Linux: `~/.cache/floppa-media/thumbs`),
+  keyed by path + size + modified time; off-screen work is dropped while you scroll.
+
 **Videos and music** (libmpv)
 - Everything mpv plays: MP4, MKV, WebM, AVI, MOV, WMV, TS ... H.264, H.265, VP9, AV1 ...; MP3, FLAC, WAV, OGG, Opus, M4A, WMA, ALAC, AIFF, APE ...
 - Hardware decoding (`hwdec=auto-safe`), frames rendered by mpv's OpenGL render API straight into an FBO and blitted into the window.
   The window only repaints when mpv has a new frame (plus 4 clock updates a second while playing).
 - Subtitles (auto-loaded, track menu, load file; they move above the controls while those show), audio tracks, speed, frame stepping,
   screenshots, repeat, resume position of long videos (mpv watch-later), plays the next song / video in the folder.
-- Music shows title, artist, album and embedded cover art.
+- Music shows title, artist, album and the cover art embedded in the file (a `cover.jpg` lying in the folder is ignored on purpose:
+  it's often the art of something else), placed above the controls.
 - Falls back to silent output if no sound device works (instead of refusing to play).
 
 **Everything else**
@@ -94,6 +102,7 @@ Windows zip that already contains the engine.
 | `src/engine.rs` | Finding / downloading libmpv |
 | `src/picture.rs` | Picture decoding, animations, EXIF rotation, background loader with neighbour cache |
 | `src/media.rs` | Supported types, folder list with natural sort |
+| `src/thumbs.rs` | Gallery thumbnails: workers, headless mpv thumbnailer, disk cache |
 | `src/icons.rs` | Icons drawn with shapes |
 | `src/system.rs` | Install, file associations, Windows app removal, wallpaper |
 | `src/ipc.rs`, `src/update.rs`, `src/settings.rs`, `src/fonts.rs` | Single instance, self-update, settings, UI font |

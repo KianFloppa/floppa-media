@@ -39,6 +39,15 @@ impl Kind {
     }
 }
 
+/// All media files in a folder, in natural name order.
+pub fn dir_list(dir: &Path) -> Vec<PathBuf> {
+    let mut v: Vec<PathBuf> = std::fs::read_dir(dir)
+        .map(|rd| rd.flatten().map(|e| e.path()).filter(|p| p.is_file() && kind_of(p).is_some()).collect())
+        .unwrap_or_default();
+    v.sort_by(|a, b| natural_cmp(&name_lower(a), &name_lower(b)));
+    v
+}
+
 /// All media files in the folder of `file`, in natural name order ("2.jpg" before "10.jpg").
 pub fn folder_list(file: &Path) -> Vec<PathBuf> {
     let Some(dir) = file.parent() else { return vec![file.to_path_buf()] };

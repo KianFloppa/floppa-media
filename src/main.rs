@@ -13,6 +13,7 @@ mod mpv;
 mod picture;
 mod settings;
 mod system;
+mod thumbs;
 mod update;
 
 use std::path::PathBuf;

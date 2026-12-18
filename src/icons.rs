@@ -30,6 +30,8 @@ pub enum Icon {
     Slideshow,
     Close,
     Music,
+    Grid,
+    Picture,
 }
 
 pub fn draw(p: &Painter, r: Rect, icon: Icon, c: Color32) {
@@ -164,6 +166,17 @@ pub fn draw(p: &Painter, r: Rect, icon: Icon, c: Color32) {
         Icon::Close => {
             line(pt(-6.0, -6.0), pt(6.0, 6.0));
             line(pt(-6.0, 6.0), pt(6.0, -6.0));
+        }
+        Icon::Grid => {
+            for (x, y) in [(-1.0, -1.0), (1.0, -1.0), (-1.0, 1.0), (1.0, 1.0)] {
+                p.rect_stroke(Rect::from_center_size(pt(x * 4.0, y * 4.0), vec2(6.0 * u, 6.0 * u)), 1.5, s, egui::StrokeKind::Middle);
+            }
+        }
+        Icon::Picture => {
+            p.rect_stroke(Rect::from_min_max(pt(-8.0, -6.5), pt(8.0, 6.5)), 2.0, s, egui::StrokeKind::Middle);
+            p.add(Shape::convex_polygon(vec![pt(-6.5, 5.0), pt(-2.0, -0.5), pt(2.0, 5.0)], c, Stroke::NONE));
+            p.add(Shape::convex_polygon(vec![pt(0.5, 5.0), pt(3.5, 1.5), pt(6.5, 5.0)], c, Stroke::NONE));
+            p.circle_filled(pt(4.0, -3.0), 1.6 * u, c);
         }
         Icon::Music => {
             let sw = Stroke::new(2.0, c);

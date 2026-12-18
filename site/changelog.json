@@ -1,5 +1,10 @@
 [
  {
+  "version": "1.0.1",
+  "date": "2026-12-18",
+  "notes": "Gallery: see a whole folder as a grid of thumbnails (press G or open a folder), with All, Pictures, Videos and Music filters, sort by name or newest, and bigger or smaller tiles. Songs only show the cover art inside the song file, not a random picture from the folder. Song covers now sit above the controls instead of under them. Fixed: cover art or video could stay black after switching songs or resizing."
+ },
+ {
   "version": "1.0.0",
   "date": "2026-12-18",
   "notes": "First release: pictures that open instantly (with zoom, rotate, slideshow and animated GIFs), videos with subtitles and graphics card decoding, and music with cover art, all in one app for Windows and Linux. One click to install it, set it as default and remove Windows' own Photos and Media Player apps. No AI, no account."

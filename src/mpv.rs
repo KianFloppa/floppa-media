@@ -126,6 +126,7 @@ pub enum MpvEvent {
     /// Playback of a file ended. `eof`: it played to the end (not stopped / replaced).
     EndFile { eof: bool, error: Option<String> },
     Shutdown,
+    Other,
 }
 
 pub type GetProcAddress = Arc<dyn Fn(&CStr) -> *const c_void + Send + Sync>;
@@ -185,6 +186,8 @@ impl Mpv {
             ("resume-playback", "yes"),
             ("watch-later-options", "start,vid,aid,sid,sub-delay,audio-delay"),
             ("audio-display", "embedded-first"),
+            // only art inside the song file: in a mixed folder, "cover.png" next to it is usually something else
+            ("cover-art-auto", "no"),
             ("screenshot-directory", &screenshot_dir()),
             ("screenshot-template", "%F-%wH.%wM.%wS"),
             ("screenshot-format", "png"),
@@ -209,6 +212,62 @@ impl Mpv {
             }
         }
         Ok(m)
+    }
+
+    /// A hidden second player that writes one small JPEG frame per file into `outdir` (gallery thumbnails).
+    pub fn thumbnailer(lib_path: &Path, outdir: &Path) -> Result<Mpv, String> {
+        let api = unsafe { Api::load(lib_path)? };
+        let h = unsafe { (api.create)() };
+        if h.is_null() {
+            return Err("mpv_create failed".into());
+        }
+        let m = Mpv { api: Arc::new(api), h };
+        for (k, v) in [
+            ("vo", "image"),
+            ("vo-image-format", "jpg"),
+            ("vo-image-jpeg-quality", "85"),
+            ("ao", "null"),
+            ("aid", "no"),
+            ("sid", "no"),
+            ("frames", "1"),
+            ("start", "25%"),
+            ("hwdec", "no"),
+            ("idle", "yes"),
+            ("keep-open", "no"),
+            ("config", "no"),
+            ("load-scripts", "no"),
+            ("ytdl", "no"),
+            ("osc", "no"),
+            ("terminal", "no"),
+            ("audio-display", "embedded-first"),
+            ("cover-art-auto", "no"),
+            ("image-display-duration", "0"),
+            ("vf", "lavfi=[scale=w=384:h=384:force_original_aspect_ratio=decrease]"),
+        ] {
+            m.set_option(k, v);
+        }
+        m.set_option("vo-image-outdir", &outdir.display().to_string());
+        let r = unsafe { (m.api.initialize)(m.h) };
+        if r < 0 {
+            return Err(format!("mpv_initialize failed ({r})"));
+        }
+        Ok(m)
+    }
+
+    /// Waits up to `timeout` seconds for the next event that matters.
+    pub fn wait_event(&self, timeout: f64) -> Option<MpvEvent> {
+        let ev = unsafe { &*(self.api.wait_event)(self.h, timeout) };
+        match ev.event_id {
+            EVENT_NONE => None,
+            EVENT_FILE_LOADED => Some(MpvEvent::FileLoaded),
+            EVENT_VIDEO_RECONFIG => Some(MpvEvent::VideoReconfig),
+            EVENT_SHUTDOWN => Some(MpvEvent::Shutdown),
+            EVENT_END_FILE => {
+                let e = unsafe { &*(ev.data as *const EventEndFile) };
+                Some(MpvEvent::EndFile { eof: e.reason == 0, error: None })
+            }
+            _ => Some(MpvEvent::Other),
+        }
     }
 
     fn set_option(&self, k: &str, v: &str) {
