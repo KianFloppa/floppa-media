@@ -1,6 +1,6 @@
 [package]
 name = "floppa-media"
-version = "1.0.1"
+version = "1.0.2"
 license = "MIT"
 edition = "2021"
 description = "Floppa Media - fast pictures, videos and music for Windows and Linux. No AI, no account, no bloat."

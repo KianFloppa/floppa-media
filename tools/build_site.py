@@ -79,7 +79,7 @@ def header(path):
     links = "".join(f'<a href="{h}"{" aria-current=\"page\"" if path == h else ""}>{t}</a>' for h, t in NAV)
     dl_cur = ' aria-current="page"' if path == "/download/" else ""
     return f"""<header class="top"><div class="wrap">
-<a class="brand" href="/"><img src="/icon.png" alt="" width="32" height="32">FLOPPA <span>MEDIA</span></a>
+<a class="brand" href="/"><img src="/icon.png" alt="" width="32" height="32"><span>FLOPPA MEDIA</span></a>
 <nav aria-label="Main">{links}</nav>
 <a class="top-dl" href="/download/"{dl_cur}>Download</a>
 </div></header>"""
@@ -502,8 +502,7 @@ def og_image():
     icon = Image.open(ROOT / "assets" / "icon512.png").convert("RGBA").resize((96, 96), Image.LANCZOS)
     img.paste(icon, (80, 92), icon)
     big = font("chakra-petch-latin-700-normal.woff2", 64)
-    d.text((196, 104), "FLOPPA", font=big, fill="#eceef0")
-    d.text((196 + d.textlength("FLOPPA ", font=big), 104), "MEDIA", font=big, fill="#e06c4c")
+    d.text((196, 104), "FLOPPA MEDIA", font=big, fill="#eceef0")
     head = font("chakra-petch-latin-700-normal.woff2", 76)
     d.text((80, 250), "Pictures, videos,", font=head, fill="#eceef0")
     d.text((80, 336), "music. No bloat.", font=head, fill="#eceef0")

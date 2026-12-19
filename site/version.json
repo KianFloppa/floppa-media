@@ -1,14 +1,14 @@
 {
-  "version": "1.0.1",
-  "notes": "Gallery: see a whole folder as a grid of thumbnails (press G or open a folder), with All, Pictures, Videos and Music filters, sort by name or newest, and bigger or smaller tiles. Songs only show the cover art inside the song file, not a random picture from the folder. Song covers now sit above the controls instead of under them. Fixed: cover art or video could stay black after switching songs or resizing.",
-  "date": "2026-12-18",
+  "version": "1.0.2",
+  "notes": "New, calmer app icon (no more cat ears) that matches Floppad.",
+  "date": "2026-12-19",
   "windows": {
     "file": "FloppaMedia.exe",
-    "sha256": "4e7e6c4be4d3f298a554f3e616e4a0e664a7d8c8c2e6e273e82f763b7a888e74"
+    "sha256": "0cce4899da5d190eb9fc39aabafd8dd265354f5529459b90aae9f0c78eb4e82d"
   },
   "linux": {
     "file": "floppa-media-linux-x86_64",
-    "sha256": "2340d56deaa7d5ac8de7df9caeeba0309042054c425fe8340a996afbac1d64b8"
+    "sha256": "8873cef9a6ee0abfd8acbc50debaa4c660385bc1e2285126f17009c0254b6c35"
   },
   "engine": {
     "version": "20261210",
