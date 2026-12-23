@@ -8,7 +8,7 @@
   },
   "linux": {
     "file": "floppa-media-linux-x86_64",
-    "sha256": "8873cef9a6ee0abfd8acbc50debaa4c660385bc1e2285126f17009c0254b6c35"
+    "sha256": "d3b8d35c494dc1082ce8bc65e3b800ffb0b24c011d3c6c99ae974869274c8dc8"
   },
   "engine": {
     "version": "20261210",

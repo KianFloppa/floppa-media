@@ -268,7 +268,15 @@ mod linux {
     fn data_home() -> PathBuf {
         std::env::var_os("XDG_DATA_HOME").filter(|v| !v.is_empty()).map(PathBuf::from).unwrap_or_else(|| home().join(".local/share"))
     }
+    /// Installed by the system's package manager (FloppaOS ships it this way): it brings the menu entry
+    /// and the updates, so the app must not install or update a second copy of itself.
+    pub fn packaged() -> bool {
+        std::env::current_exe().map(|e| e.starts_with("/usr")).unwrap_or(false)
+    }
     pub fn installed_exe() -> PathBuf {
+        if packaged() {
+            return PathBuf::from("/usr/bin/floppa-media");
+        }
         home().join(".local/bin/floppa-media")
     }
     fn desktop_file() -> PathBuf {
@@ -287,7 +295,7 @@ mod linux {
     pub fn status() -> Status {
         let cur = std::env::current_exe().ok().and_then(|p| std::fs::canonicalize(p).ok());
         let inst = std::fs::canonicalize(installed_exe()).ok();
-        Status { installed: installed_exe().is_file() && desktop_file().is_file(), running_installed: cur.is_some() && cur == inst, apps: Some(vec![]) }
+        Status { installed: packaged() || (installed_exe().is_file() && desktop_file().is_file()), running_installed: cur.is_some() && cur == inst, apps: Some(vec![]) }
     }
 
     pub fn install() -> Result<(), String> {
@@ -312,7 +320,7 @@ mod linux {
     }
 
     pub fn set_default() -> Result<(), String> {
-        if !desktop_file().is_file() {
+        if !packaged() && !desktop_file().is_file() {
             install()?;
         }
         let mut args = vec!["default", "floppa-media.desktop"];

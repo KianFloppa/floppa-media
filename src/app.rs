@@ -230,7 +230,7 @@ impl App {
             app.start_update_check(false, Duration::from_millis(500));
         }
         let now = chrono::Utc::now().timestamp();
-        if app.settings.check_updates && now - app.settings.last_update_check > 20 * 3600 && app.upd_rx.is_none() {
+        if app.settings.check_updates && !packaged() && now - app.settings.last_update_check > 20 * 3600 && app.upd_rx.is_none() {
             app.start_update_check(false, Duration::from_secs(4));
         }
         app
@@ -529,6 +529,12 @@ impl App {
     // ---------------------------------------------------------------- updates & background work
 
     fn start_update_check(&mut self, manual: bool, delay: Duration) {
+        if packaged() {
+            if manual {
+                self.upd_msg = Some("Updates come with \"Update FloppaOS\".".into());
+            }
+            return;
+        }
         if self.upd_rx.is_some() {
             return;
         }
@@ -1927,17 +1933,17 @@ impl App {
         let busy = self.sys_busy.is_some();
         section(ui, "Make it your media app", |ui| {
             let st = self.sys.clone();
-            row(ui, "1. Install", if st.installed { "Installed in ~/.local/bin, with an app menu entry." } else { "Copies the app to ~/.local/bin and adds it to your app menu." }, |ui| {
+            if !packaged() { row(ui, "1. Install", if st.installed { "Installed in ~/.local/bin, with an app menu entry." } else { "Copies the app to ~/.local/bin and adds it to your app menu." }, |ui| {
                 if ui.add_enabled(!busy, Button::new(if st.installed { "Reinstall" } else { "Install" })).clicked() {
                     self.run_sys(|| system::install().map(|_| "Installed. Floppa Media is in your app menu now.".to_string()));
                 }
-            });
+            }); }
             row(ui, "2. Default for your files", "Opens pictures, videos and music with Floppa Media (uses xdg-mime).", |ui| {
                 if ui.add_enabled(!busy, Button::new("Make default")).clicked() {
                     self.run_sys(|| system::set_default().map(|_| "Floppa Media now opens your pictures, videos and music.".to_string()));
                 }
             });
-            if st.installed {
+            if st.installed && !packaged() {
                 row(ui, "Uninstall", "Removes the app menu entry, icon and the copy in ~/.local/bin.", |ui| {
                     if ui.add_enabled(!busy, Button::new("Uninstall")).clicked() {
                         self.run_sys(|| system::uninstall().map(|_| "Uninstalled.".to_string()));
@@ -2572,4 +2578,12 @@ impl App {
             self.leave_gallery_to(i, ctx);
         }
     }
+}
+
+/// See system::packaged (Linux only; Windows always updates itself).
+fn packaged() -> bool {
+    #[cfg(not(windows))]
+    return system::packaged();
+    #[cfg(windows)]
+    false
 }
