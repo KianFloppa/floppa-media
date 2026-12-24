@@ -1,14 +1,14 @@
 {
-  "version": "1.0.2",
-  "notes": "New, calmer app icon (no more cat ears) that matches Floppad.",
-  "date": "2026-12-19",
+  "version": "1.0.3",
+  "notes": "New: the app icon fills its space, so it is as big as other taskbar icons.",
+  "date": "2026-12-24",
   "windows": {
     "file": "FloppaMedia.exe",
-    "sha256": "0cce4899da5d190eb9fc39aabafd8dd265354f5529459b90aae9f0c78eb4e82d"
+    "sha256": "4bac809b27a9830a8c86e52dc50bd51a788083514f554f8317d29ec4abbf0655"
   },
   "linux": {
     "file": "floppa-media-linux-x86_64",
-    "sha256": "d3b8d35c494dc1082ce8bc65e3b800ffb0b24c011d3c6c99ae974869274c8dc8"
+    "sha256": "39d5622c99af749d0e0755790f338cdb84dea0756c359cf6ffcc07bd9100ce65"
   },
   "engine": {
     "version": "20261210",

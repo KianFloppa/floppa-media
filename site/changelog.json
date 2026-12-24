@@ -1,5 +1,10 @@
 [
  {
+  "version": "1.0.3",
+  "date": "2026-12-24",
+  "notes": "New: the app icon fills its space, so it is as big as other taskbar icons."
+ },
+ {
   "version": "1.0.2",
   "date": "2026-12-19",
   "notes": "New, calmer app icon (no more cat ears) that matches Floppad."
