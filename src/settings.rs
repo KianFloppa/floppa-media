@@ -35,7 +35,10 @@ pub struct Settings {
     pub show_info: bool,
     pub gallery_size: f32,
     pub sort_newest: bool,
+    /// updates itself: looks once a day and installs
     pub check_updates: bool,
+    /// "Allow automatic updates?" was answered
+    pub updates_asked: bool,
     pub last_update_check: i64,
     pub skipped_version: String,
     pub recent: Vec<PathBuf>,
@@ -59,10 +62,21 @@ impl Default for Settings {
             gallery_size: 170.0,
             sort_newest: false,
             check_updates: true,
+            updates_asked: false,
             last_update_check: 0,
             skipped_version: String::new(),
             recent: Vec::new(),
         }
+    }
+}
+
+impl Settings {
+    /// Asked once, also in copies from before the question; not when somebody already switched it off
+    pub fn ask_updates(&self) -> bool {
+        self.check_updates && !self.updates_asked
+    }
+    pub fn auto_update(&self) -> bool {
+        self.check_updates && self.updates_asked
     }
 }
 

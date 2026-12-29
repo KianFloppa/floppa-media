@@ -14,7 +14,7 @@ pub const LIB_NAME: &str = "libmpv-2.dll";
 pub fn find() -> Option<PathBuf> {
     #[cfg(windows)]
     {
-        if let Some(dir) = std::env::current_exe().ok().and_then(|e| e.parent().map(|p| p.to_path_buf())) {
+        if let Some(dir) = crate::update::exe().ok().and_then(|e| e.parent().map(|p| p.to_path_buf())) {
             let p = dir.join(LIB_NAME);
             if p.is_file() {
                 return Some(p);

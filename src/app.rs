@@ -118,6 +118,8 @@ pub struct App {
     toast: Option<(String, Instant)>,
     upd_rx: Option<Receiver<Result<update::Info, String>>>,
     upd_info: Option<update::Info>,
+    /// installs by itself, without a restart
+    upd_quiet: Option<(update::Info, Receiver<Result<(), String>>)>,
     upd_installing: Option<Receiver<Result<PathBuf, String>>>,
     upd_msg: Option<String>,
     upd_manual: bool,
@@ -192,6 +194,7 @@ impl App {
             toast: None,
             upd_rx: None,
             upd_info: None,
+            upd_quiet: None,
             upd_installing: None,
             upd_msg: None,
             upd_manual: false,
@@ -230,7 +233,7 @@ impl App {
             app.start_update_check(false, Duration::from_millis(500));
         }
         let now = chrono::Utc::now().timestamp();
-        if app.settings.check_updates && !packaged() && now - app.settings.last_update_check > 20 * 3600 && app.upd_rx.is_none() {
+        if app.settings.auto_update() && !packaged() && now - app.settings.last_update_check > 20 * 3600 && app.upd_rx.is_none() {
             app.start_update_check(false, Duration::from_secs(4));
         }
         app
@@ -550,6 +553,41 @@ impl App {
         }
     }
 
+    /// The first start: may the app update itself? Until it is answered nothing is looked for.
+    fn ask_updates(&mut self, ctx: &egui::Context) {
+        if !self.settings.ask_updates() || packaged() {
+            return;
+        }
+        let mut answer = None;
+        egui::Modal::new(egui::Id::unique("ask-updates")).show(ctx, |ui| {
+            ui.set_width(430.0);
+            ui.label(RichText::new("Allow automatic updates?").size(18.0).strong());
+            ui.add_space(6.0);
+            ui.label("Yes: Floppa Media looks for a new version once a day and installs it by itself. It counts from the next start, nothing closes while you use it.");
+            ui.add_space(4.0);
+            ui.label("No: it never looks. You click Check now in the settings, see what is new, and decide.");
+            ui.add_space(4.0);
+            ui.label(RichText::new("Every update is checked before it replaces anything. You can change this any time in the settings.").weak().small());
+            ui.add_space(10.0);
+            ui.horizontal(|ui| {
+                if ui.add(Button::new(RichText::new("Yes, update automatically").color(Color32::WHITE)).fill(ACCENT)).clicked() {
+                    answer = Some(true);
+                }
+                if ui.button("No, I update myself").clicked() {
+                    answer = Some(false);
+                }
+            });
+        });
+        if let Some(yes) = answer {
+            self.settings.check_updates = yes;
+            self.settings.updates_asked = true;
+            self.settings.save();
+            if yes {
+                self.start_update_check(false, Duration::ZERO);
+            }
+        }
+    }
+
     fn poll(&mut self, ctx: &egui::Context) {
         if let Some(rx) = &self.upd_rx {
             if let Ok(r) = rx.try_recv() {
@@ -558,7 +596,17 @@ impl App {
                 match r {
                     Ok(info) => {
                         self.engine_size = info.engine.as_ref().map(|e| e.size).unwrap_or(0);
-                        if update::newer(&info.version, crate::VERSION) {
+                        if update::newer(&info.version, crate::VERSION) && !self.upd_manual {
+                            // looked by itself: install it too, or say nothing (Windows also looks for the video engine)
+                            if self.settings.auto_update() && !packaged() {
+                                let (tx, rx) = channel();
+                                let i = info.clone();
+                                std::thread::spawn(move || {
+                                    let _ = tx.send(update::install(&i).map(|_| ()));
+                                });
+                                self.upd_quiet = Some((info.clone(), rx));
+                            }
+                        } else if update::newer(&info.version, crate::VERSION) {
                             if self.upd_manual || info.version != self.settings.skipped_version {
                                 self.upd_msg = None;
                                 self.upd_info = Some(info.clone());
@@ -602,6 +650,19 @@ impl App {
                 }
                 Ok(Err(e)) => self.engine = EngineState::Failed(e),
                 Err(_) => ctx.request_repaint_after(Duration::from_millis(300)),
+            }
+        }
+        if let Some(r) = self.upd_quiet.as_ref().map(|q| q.1.try_recv()) {
+            match r {
+                Ok(r) => {
+                    let (info, _) = self.upd_quiet.take().unwrap();
+                    match r {
+                        Ok(()) => self.toast(format!("Version {} is in place. It counts from the next start", info.version)),
+                        // by itself it didn't work: the window in the corner offers it
+                        Err(_) => self.upd_info = Some(info),
+                    }
+                }
+                Err(_) => ctx.request_repaint_after(Duration::from_millis(500)),
             }
         }
         if let Some(rx) = &self.upd_installing {
@@ -1807,7 +1868,9 @@ impl App {
                 });
                 self.integration_section(ui);
                 section(ui, "Updates", |ui| {
-                    ui.checkbox(&mut self.settings.check_updates, "Check for updates automatically (once a day)");
+                    if ui.checkbox(&mut self.settings.check_updates, "Update automatically (looks once a day, the new version counts from the next start)").changed() {
+                        self.settings.updates_asked = true;
+                    }
                     ui.horizontal(|ui| {
                         if ui.add_enabled(self.upd_rx.is_none(), Button::new("Check now")).clicked() {
                             self.start_update_check(true, Duration::ZERO);
@@ -2111,6 +2174,7 @@ impl eframe::App for App {
             }
         });
 
+        self.ask_updates(&ctx);
         // update banner
         if let Some(info) = self.upd_info.clone() {
             egui::Area::new(egui::Id::unique("upd")).anchor(Align2::RIGHT_BOTTOM, vec2(-16.0, -16.0)).show(&ctx, |ui| {
