@@ -1,34 +1,34 @@
 {
  "/": {
-  "date": "2026-12-24",
-  "hash": "bdcf49ec50d1110c4f2ca0f8913e127b2d91ec80e854dd456142a53e380ccbbf"
+  "date": "2026-12-29",
+  "hash": "0f68aec8b4230967a0a23955fe43528fba7300ed6c547c753a9080ec66cf6157"
  },
  "/contact/": {
-  "date": "2026-12-22",
-  "hash": "a8b9b4e7c433dcdaf7dc9e66aaa05a33d62223cf54fd0e9501636bc83734b799"
+  "date": "2026-12-29",
+  "hash": "4951a792468b309045f834b2a13bc805249c3cafdaa68404505cd7267ad55b5a"
  },
  "/download/": {
-  "date": "2026-12-24",
-  "hash": "b7bb100ef2619d51b7f42a025f1d0f2d39159541baf8941059b4e05ce5f6e61f"
+  "date": "2026-12-29",
+  "hash": "236e660b55701a3ef36db6b3f10dcd2ef8508bf8aec401e9e3828e9b5420922b"
  },
  "/features/": {
-  "date": "2026-12-22",
-  "hash": "98fbe1504c84523c3a3c9c2e57b558ff6186af61a895e05d977500a0a012b109"
+  "date": "2026-12-29",
+  "hash": "2aea8430444b6a06af8469e48cf6a025b04409f587336e46bd71dc584a19fbc0"
  },
  "/legal/": {
-  "date": "2026-12-22",
-  "hash": "472ce0bc62952e11d7a58724851bee540dddf60c490bf5691a14b39c7468a585"
+  "date": "2026-12-29",
+  "hash": "86abc243ba8a1502a13f0a92a2541920c0350355fc6a831f27260e56b14f0615"
  },
  "/patch-notes/": {
-  "date": "2026-12-24",
-  "hash": "cf5a51f827645fc782339509e02c323fe474933f0cd1eff9c2d77e63a634d3b5"
+  "date": "2026-12-29",
+  "hash": "55f9963f4b60e69ae7affd065547d419446b116334b84b60a8f74e126b320411"
  },
  "/privacy/": {
-  "date": "2026-12-22",
-  "hash": "6303124e87c59e0608c546e380d33c57eb9be8aa2c04d3b318eb47275216c0d8"
+  "date": "2026-12-29",
+  "hash": "14df0799bb7853d2859ede76b7ba4a33d689708216c60fd9b039dfc1765b19e5"
  },
  "/replace-windows-photos/": {
-  "date": "2026-12-22",
-  "hash": "071a6f7f28dc1d87d33c7b2b94b76799a2771c98fbc408bb5d6fc787a10bb868"
+  "date": "2026-12-29",
+  "hash": "ea3fd00e5571a5fa91e6f50813dbe6c2de21719ebdb379b3f97208c8c604642e"
  }
 }

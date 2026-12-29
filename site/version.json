@@ -1,14 +1,14 @@
 {
-  "version": "1.0.3",
-  "notes": "New: the app icon fills its space, so it is as big as other taskbar icons.",
-  "date": "2026-12-24",
+  "version": "1.0.4",
+  "notes": "Asks once whether it may update itself. With a yes it looks once a day and puts the new version in place, which counts from the next start. Until you answer, and with a no, it never looks.",
+  "date": "2026-12-29",
   "windows": {
     "file": "FloppaMedia.exe",
-    "sha256": "4bac809b27a9830a8c86e52dc50bd51a788083514f554f8317d29ec4abbf0655"
+    "sha256": "5b335c204370268342593826074e6f63c6268a0f6e0a57a1fc63e63ce2ca322a"
   },
   "linux": {
     "file": "floppa-media-linux-x86_64",
-    "sha256": "39d5622c99af749d0e0755790f338cdb84dea0756c359cf6ffcc07bd9100ce65"
+    "sha256": "49316072126b60841e97f693fadf89ecc2ffda759b9697103d5c72589925471b"
   },
   "engine": {
     "version": "20261210",
